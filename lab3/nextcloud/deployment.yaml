@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nextcloud
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nextcloud
+  template:
+    metadata:
+      labels:
+        app: nextcloud
+    spec:
+      containers:
+        - name: nextcloud
+          image: nextcloud:stable-apache
+          ports:
+            - name: http
+              containerPort: 80
+          envFrom:
+            - configMapRef:
+                name: nextcloud-config
+            - configMapRef:
+                name: postgres-config
+            - secretRef:
+                name: postgres-auth
+            - secretRef:
+                name: nextcloud-admin
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command:
+                - php
+                - -r
+                - |
+                  $status = json_decode(file_get_contents("http://127.0.0.1/status.php"), true);
+                  exit(!empty($status["installed"]) && !$status["maintenance"] && !$status["needsDbUpgrade"] ? 0 : 1);
+            timeoutSeconds: 4
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
