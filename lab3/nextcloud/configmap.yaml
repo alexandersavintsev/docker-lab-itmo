@@ -4,6 +4,7 @@ metadata:
   name: nextcloud-config
 data:
   POSTGRES_HOST: postgres
+  POSTGRES_DB: cloud
   NEXTCLOUD_ADMIN_USER: fedor
   NEXTCLOUD_TRUSTED_DOMAINS: "localhost 127.0.0.1"
   NEXTCLOUD_UPDATE: "1"

@@ -4,8 +4,8 @@
 
 ## Что изменили в манифестах
 
-- Логин и пароль PostgreSQL вынесли в [Secret postgres-auth](postgres/secret.example.yaml). Оба приложения читают их из одного Secret, а имя базы берут из [postgres-config](postgres/configmap.yaml).
-- Настройки Nextcloud перенесли в [nextcloud-config](nextcloud/configmap.yaml), пароль администратора хранится в [отдельном Secret](nextcloud/secret.example.yaml). В [Deployment](nextcloud/deployment.yaml) подключили их через `envFrom`.
+- PostgreSQL берёт имя базы из [postgres-config](postgres/configmap.yaml), логин и пароль — из [postgres-auth](postgres/secret.example.yaml).
+- В [Deployment Nextcloud](nextcloud/deployment.yaml) через `envFrom` подключены только [nextcloud-config](nextcloud/configmap.yaml) и [nextcloud-admin](nextcloud/secret.example.yaml). В ConfigMap продублировали имя базы, в Secret — логин и пароль PostgreSQL. Пароль администратора Nextcloud хранится в том же Secret.
 - Добавили три проверки для Nextcloud.
 
 | Проба | Что проверяет | Что происходит при сбое |
@@ -25,15 +25,21 @@ kubectl --context=minikube create namespace lab3
 labctl() { kubectl --context=minikube -n lab3 "$@"; }
 ```
 
-При первом запуске генерируем два пароля. Файлы `secret.local.yaml` исключены из Git.
+Генерируем пароли при первом запуске. Копируем логин и пароль базы в Secret Nextcloud, сохраняя существующий пароль администратора. Файлы `secret.local.yaml` исключены из Git.
 
 ```sh
 (
+  set -e
   umask 077
-  for app in postgres nextcloud; do
-    file="$app/secret.local.yaml"
-    test -f "$file" || sed "s/CHANGE_ME/$(openssl rand -hex 16)/" "$app/secret.example.yaml" > "$file"
-  done
+  pg=postgres/secret.local.yaml
+  nc=nextcloud/secret.local.yaml
+  test -f "$pg" || sed "s/CHANGE_ME/$(openssl rand -hex 16)/" postgres/secret.example.yaml > "$pg"
+  source_file="$nc"
+  test -f "$nc" || source_file=nextcloud/secret.example.yaml
+  tmp=$(mktemp -t lab3-secret)
+  sed -e '/^  POSTGRES_/d' -e "s/CHANGE_ME/$(openssl rand -hex 16)/" "$source_file" > "$tmp"
+  grep -E '^  POSTGRES_(USER|PASSWORD):' "$pg" >> "$tmp"
+  mv "$tmp" "$nc"
 )
 ```
 
