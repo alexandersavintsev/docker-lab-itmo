@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab4-config
+  labels:
+    app.kubernetes.io/part-of: lab4
+data:
+  POSTGRES_DB: postgres
+  HUB_DB: jupyterhub
+  PGHOST: postgres
+  PGPORT: "5432"

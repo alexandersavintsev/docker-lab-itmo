@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: jupyterhub
+  labels:
+    app.kubernetes.io/part-of: lab4
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: jupyterhub
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jupyterhub
+  labels:
+    app.kubernetes.io/part-of: lab4
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jupyterhub
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: jupyterhub
+        app.kubernetes.io/part-of: lab4
+        app.kubernetes.io/component: application
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: db-init
+          image: postgres:16-bookworm
+          envFrom:
+            - configMapRef:
+                name: lab4-config
+            - secretRef:
+                name: postgres-auth
+          command: [sh, -eu, -c]
+          args:
+            - |
+              export PGPASSWORD="$POSTGRES_PASSWORD" PGCONNECT_TIMEOUT=3
+              for attempt in $(seq 1 30); do
+                if psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc 'SELECT 1' > /dev/null; then
+                  break
+                fi
+                if [ "$attempt" -eq 30 ]; then
+                  echo "PostgreSQL connection failed after $attempt attempts" >&2
+                  exit 1
+                fi
+                sleep 2
+              done
+              psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+                -v ON_ERROR_STOP=1 -v hub_db="$HUB_DB" <<'SQL'
+              SELECT format('CREATE DATABASE %I', :'hub_db')
+              WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'hub_db')
+              \gexec
+              SQL
+              psql -X -U "$POSTGRES_USER" -d "$HUB_DB" -Atqc 'SELECT 1' > /dev/null
+              echo "Database $HUB_DB is ready"
+      containers:
+        - name: jupyterhub
+          image: lab4-jupyterhub:1.0
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: lab4-config
+            - secretRef:
+                name: postgres-auth
+          env:
+            - name: LAB_USER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: jupyterhub-auth
+                  key: password
+          ports:
+            - name: http
+              containerPort: 8000
+          startupProbe:
+            httpGet:
+              path: /hub/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /hub/health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /hub/health
+              port: http
+            periodSeconds: 10
