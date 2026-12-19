@@ -40,8 +40,6 @@ Remove-Item -LiteralPath $archive
 
 ## Проверка
 
-API Kubernetes принял набор манифестов в режиме `--dry-run=server`. Скрипт из `db-init` отдельно проверен двумя запусками на PostgreSQL 16. Первый запуск создал базу `jupyterhub`, второй использовал ту же базу. Ниже приведены команды для проверки полного запуска.
-
 ```powershell
 kubectl --context k3d-lab4 -n lab4 get 'deployment,pod,service,pvc'
 kubectl --context k3d-lab4 -n lab4 logs deployment/jupyterhub -c db-init
@@ -64,3 +62,15 @@ kubectl --context k3d-lab4 -n lab4 port-forward service/jupyterhub 8000:8000
 ```
 
 PVC хранит метаданные JupyterHub в PostgreSQL между пересозданиями Pod базы. Файлы в домашнем каталоге `student` находятся в контейнере JupyterHub и при пересоздании его Pod теряются.
+
+## Результаты
+
+[Проверка в GitHub Actions](https://github.com/alexandersavintsev/docker-lab-itmo/actions/runs/50416749872) прошла в отдельном кластере k3d. Оба Deployment показали `1/1` готовых реплик, оба пода остались в состоянии `Running` без перезапусков контейнеров, а PVC `postgres-data` перешёл в состояние `Bound`.
+
+После пересоздания пода PostgreSQL таблицы JupyterHub сохранились. При повторном запуске JupyterHub init-контейнер подключился к существующей базе и завершился с кодом `0`.
+
+![Вывод kubectl с готовыми подами, сервисами, PVC, логом init-контейнера и таблицами PostgreSQL](screenshots/kubernetes.png)
+
+Пользователь `student` вошёл через JupyterHub и открыл экран запуска JupyterLab.
+
+![Экран запуска JupyterLab после входа](screenshots/jupyterlab.png)
