@@ -50,4 +50,4 @@ Invoke-Lab4Kubectl apply -f (Join-Path $manifestDirectory 'configmap.yaml') `
 
 Invoke-Lab4Kubectl rollout status deployment/postgres --timeout=180s
 Invoke-Lab4Kubectl rollout status deployment/jupyterhub --timeout=180s
-Invoke-Lab4Kubectl get deployment,pod,service,pvc --show-labels
+Invoke-Lab4Kubectl get 'deployment,pod,service,pvc' --show-labels

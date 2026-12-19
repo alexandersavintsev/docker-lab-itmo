@@ -43,7 +43,7 @@ Remove-Item -LiteralPath $archive
 API Kubernetes принял набор манифестов в режиме `--dry-run=server`. Скрипт из `db-init` отдельно проверен двумя запусками на PostgreSQL 16. Первый запуск создал базу `jupyterhub`, второй использовал ту же базу. Ниже приведены команды для проверки полного запуска.
 
 ```powershell
-kubectl --context k3d-lab4 -n lab4 get deployment,pod,service,pvc
+kubectl --context k3d-lab4 -n lab4 get 'deployment,pod,service,pvc'
 kubectl --context k3d-lab4 -n lab4 logs deployment/jupyterhub -c db-init
 kubectl --context k3d-lab4 -n lab4 exec deployment/postgres -- psql -U postgres -d jupyterhub -c '\dt'
 ```
