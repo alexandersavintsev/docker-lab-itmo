@@ -22,16 +22,19 @@ cd lab4
 k3d cluster create lab4 --api-port 127.0.0.1:6448 --no-lb --kubeconfig-update-default=false --kubeconfig-switch-context=false --k3s-arg '--disable=traefik,servicelb,metrics-server@server:0'
 $env:KUBECONFIG = (k3d kubeconfig write lab4)
 
-docker build --tag lab4-jupyterhub:1.0 ./image
-docker pull postgres:16-bookworm
-k3d image import lab4-jupyterhub:1.0 postgres:16-bookworm --cluster lab4 --mode direct
+$platform = docker version --format '{{.Server.Os}}/{{.Server.Arch}}'
+$archive = Join-Path ([System.IO.Path]::GetTempPath()) "lab4-jupyterhub-$([guid]::NewGuid().ToString('N')).tar"
+docker build --platform $platform --provenance=false --tag lab4-jupyterhub:1.0 ./image
+docker image save --platform $platform --output $archive lab4-jupyterhub:1.0
+k3d image import $archive --cluster lab4 --mode direct
+Remove-Item -LiteralPath $archive
 
 .\deploy.ps1
 ```
 
 Для повторного применения манифестов достаточно снова выполнить `.\deploy.ps1` с тем же `KUBECONFIG`. Созданные Secret сохраняются. Если кластер остановлен, сначала запустите его командой `k3d cluster start lab4`.
 
-На macOS и Linux в Bash или Zsh задайте `export KUBECONFIG="$(k3d kubeconfig write lab4)"` и запустите `pwsh -File ./deploy.ps1`. Остальные команды k3d, Docker и kubectl те же.
+Команды также работают на macOS и Linux в PowerShell 7 (`pwsh`). При сборке архив содержит только образ для архитектуры Docker. PostgreSQL кластер скачивает самостоятельно.
 
 Манифесты можно применить в Minikube с настроенным стандартным StorageClass. Загрузите образ через `minikube image load lab4-jupyterhub:1.0` и передайте имя контекста в `pwsh -File ./deploy.ps1 -Context minikube`.
 

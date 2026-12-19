@@ -4,7 +4,10 @@ on:
   push:
     branches: [lab4]
     paths:
-      - 'lab4/**'
+      - 'lab4/image/**'
+      - 'lab4/k8s/**'
+      - 'lab4/deploy.ps1'
+      - 'lab4/verify-browser.cjs'
       - '.github/workflows/lab4.yaml'
   workflow_dispatch:
 
@@ -36,9 +39,9 @@ jobs:
             --k3s-arg '--disable=traefik,servicelb,metrics-server@server:0'
           k3d kubeconfig get lab4 > "$RUNNER_TEMP/lab4-kubeconfig.yaml"
           echo "KUBECONFIG=$RUNNER_TEMP/lab4-kubeconfig.yaml" >> "$GITHUB_ENV"
-          docker build --tag lab4-jupyterhub:1.0 ./lab4/image
-          docker pull postgres:16-bookworm
-          k3d image import lab4-jupyterhub:1.0 postgres:16-bookworm --cluster lab4 --mode direct
+          docker build --platform linux/amd64 --provenance=false --tag lab4-jupyterhub:1.0 ./lab4/image
+          docker image save --platform linux/amd64 --output "$RUNNER_TEMP/lab4-image.tar" lab4-jupyterhub:1.0
+          k3d image import "$RUNNER_TEMP/lab4-image.tar" --cluster lab4 --mode direct
 
       - name: Применить манифесты и дождаться готовности
         shell: pwsh
